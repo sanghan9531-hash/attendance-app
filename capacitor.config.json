@@ -1,0 +1,8 @@
+{
+  "appId": "com.sikstudio.attendance",
+  "appName": "등하원 출석",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
