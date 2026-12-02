@@ -12,29 +12,27 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - name: 패키지 설치
-        run: npm install
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: 안드로이드 프로젝트 만들기
         run: npx cap add android
 
       - name: 연락처 권한 넣기
         run: |
-          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />#' android/app/src/main/AndroidManifest.xml
-          grep -q READ_CONTACTS android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.READ_CONTACTS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep READ_CONTACTS android/app/src/main/AndroidManifest.xml
 
       - name: 웹 파일 동기화
         run: npx cap sync android
