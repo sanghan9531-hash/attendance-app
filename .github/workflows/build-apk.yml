@@ -37,6 +37,15 @@ jobs:
       - name: 웹 파일 동기화
         run: npx cap sync android
 
+      - name: 고정 서명 넣기
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE" ]; then echo "::error::DEBUG_KEYSTORE 비밀값이 없어요. 저장소 Settings > Secrets에 넣어 주세요."; exit 1; fi
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE" | tr -d ' \r\n' | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
+
       - name: APK 빌드
         working-directory: android
         run: |
