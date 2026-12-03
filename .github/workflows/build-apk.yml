@@ -42,18 +42,26 @@ jobs:
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
         run: |
           if [ -z "$DEBUG_KEYSTORE" ]; then echo "::error::DEBUG_KEYSTORE 비밀값이 없어요. 저장소 Settings > Secrets에 넣어 주세요."; exit 1; fi
-          mkdir -p ~/.android
-          echo "$DEBUG_KEYSTORE" | tr -d ' \r\n' | base64 -d > ~/.android/debug.keystore
-          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
+          echo "$DEBUG_KEYSTORE" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/app.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/app.keystore" -storepass android -alias androiddebugkey
 
       - name: APK 빌드
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/app.keystore" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
 
       - name: APK 이름 정리
         run: cp android/app/build/outputs/apk/debug/app-debug.apk attendance-app.apk
+
+      - name: 서명 확인 (sik studio 도장인지)
+        run: |
+          keytool -printcert -jarfile attendance-app.apk | tee cert.txt
+          grep -q "sik studio" cert.txt || { echo "::error::고정 서명이 적용되지 않았어요"; exit 1; }
 
       - name: Actions에 APK 올리기
         uses: actions/upload-artifact@v4
