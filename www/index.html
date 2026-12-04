@@ -373,7 +373,7 @@ function start(s,isLocal){
 (async()=>{
   let db=null,u=null;
   try{if(window.claude&&claude.use){db=await claude.use('db');u=await claude.use('user')}}catch(e){}
-  if(!db){start(local,true);return}
+  if(!db){setTimeout(()=>start(local,true),0);return}
   try{if(u&&u.can){const w=await u.can('data.write');if(w===false)canWrite=false}}catch(e){}
   start(remote(db),false);
 })();
