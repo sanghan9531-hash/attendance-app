@@ -124,6 +124,10 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .bulk summary{font-size:19px !important}
 .bulk textarea{width:100%;min-height:160px;font:15px/1.6 "IBM Plex Sans KR",sans-serif;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--ink)}
 .bad td{color:var(--red)}
+.wbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:clamp(12px,2vw,20px);align-content:center;min-height:0;overflow:auto}
+.wbtns button{min-height:clamp(110px,18vh,170px);border:0;border-radius:24px;background:var(--card);color:var(--ink);font-family:"Do Hyeon",sans-serif;font-size:clamp(40px,7vw,76px);line-height:1.05;box-shadow:0 8px 0 rgba(0,0,0,.12);display:grid;place-content:center;gap:6px;padding:12px}
+.wbtns button small{font-family:"IBM Plex Sans KR",sans-serif;font-size:16px;color:var(--mut)}
+.wbtns button:active{transform:translateY(4px);box-shadow:0 4px 0 rgba(0,0,0,.12)}
 .hr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .mode{background:#16181d;color:var(--y);border-color:#16181d;font-weight:700}
 .kgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:clamp(20px,4vw,56px);align-items:center}
@@ -166,6 +170,11 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
     <div class="qhead"><div class="qstep" id="qstep"></div><div class="qunit" id="qunit"></div></div>
     <div class="qtext" id="qtext"></div>
     <div><form class="qans" id="qans" autocomplete="off"><input id="qin" aria-label="답" placeholder="답을 쓰세요" autocapitalize="off" spellcheck="false"><button class="pri" type="submit" id="qgo">확인</button></form><p class="qhint">단위는 써도 되고 안 써도 돼요. 분수는 3/4, 대분수는 1과 3/4, 답이 여러 개면 쉼표로 나눠 써요.</p><div class="qfb" id="qfb" hidden></div></div>
+  </div>
+  <div class="choose" id="who" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="whoT" hidden>
+    <div class="chead"><div class="cname" id="whoT">누구예요?</div><div class="cst" id="whoSub"></div></div>
+    <div class="wbtns" id="whoList"></div>
+    <button class="ccancel" data-w="cancel">취소 · 번호 다시 누르기</button>
   </div>
   <div class="res" id="res" role="status" hidden><div class="rt" id="rt"></div><div class="rs" id="rs"></div><div class="rh">5초 뒤 자동으로 돌아가요 · 누르면 바로</div></div>
 </div></section>
@@ -387,6 +396,7 @@ $('#board').addEventListener('click',e=>{
 /* 번호 입력 화면 */
 function setView(v){
   if(picked)unpick();
+  if(whoL)unwho();
   if(QZ)finishQuiz();
   hideRes();
   pinMode=false;view=v;location.hash=v==='admin'?'manage':'';
@@ -406,15 +416,30 @@ function kpress(k){
   else if(k==='ok'){
     if(!kbuf)return;const n=kbuf;kbuf='';
     if(pinMode){if(pinHash(n)===PINH)setView('admin');else{$('#kdisp').textContent='';showRes('비밀번호가 틀렸어요','다시 눌러 주세요. 그만하려면 취소를 누르세요.','err')}return}
-    const s=students.find(x=>String(x.num)===n);
+    const list=students.filter(x=>String(x.num)===n).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko'));const s=list[0];
     if(!store)showRes('잠시만요','기록을 불러오는 중이에요.','err');
     else if(!s)showRes(n+'번은 없어요','번호를 다시 확인해 주세요.','err');
     else if(!canWrite)showRes('보기 전용','이 계정으로는 기록할 수 없어요.','err');
-    else{pick(s);return}
+    else{if(list.length>1)who(list);else pick(s);return}
   }
   else if(kbuf.length<8)kbuf+=k;
   $('#kdisp').textContent=pinMode?'●'.repeat(kbuf.length):kbuf;
 }
+/* 같은 번호를 쓰는 형제: 이름 고르기 */
+let whoL=null;
+function who(list){
+  window.scrollTo(0,0);whoL=list;
+  $('#whoSub').textContent=`${list[0].num}번을 같이 쓰는 학생이에요. 자기 이름을 누르세요.`;
+  $('#whoList').innerHTML=list.map((x,i)=>`<button data-w="${i}">${esc(x.name)}${x.group?`<small>${esc(x.group)}</small>`:''}</button>`).join('');
+  $('#pad').hidden=true;$('#who').hidden=false;$('#kdisp').textContent=list[0].num;
+  clearTimeout(pickT);pickT=setTimeout(unwho,15000);
+}
+function unwho(){clearTimeout(pickT);whoL=null;$('#who').hidden=true;$('#pad').hidden=false;kbuf='';$('#kdisp').textContent=''}
+$('#who').addEventListener('click',e=>{
+  const b=e.target.closest('[data-w]');if(!b||!whoL)return;
+  if(b.dataset.w==='cancel'){unwho();return}
+  const x=whoL[Number(b.dataset.w)];whoL=null;$('#who').hidden=true;if(x)pick(x);else unwho();
+});
 /* 번호 확인 → 등원/하원 두 버튼 */
 function pick(s){
   window.scrollTo(0,0);
@@ -555,6 +580,7 @@ $('#pad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b
 document.addEventListener('keydown',e=>{
   if(view!=='kiosk'||editing||e.target.matches('input'))return;
   if(QZ)return;
+  if(whoL){if(e.key==='Escape')unwho();return}
   if(picked){if(e.key==='Escape')unpick();return}
   if(!$('#res').hidden){hideRes();if(!/^[0-9]$/.test(e.key))return}
   if(/^[0-9]$/.test(e.key))kpress(e.key);else if(e.key==='Backspace')kpress('del');else if(e.key==='Enter'){e.preventDefault();kpress('ok')}
@@ -621,14 +647,15 @@ function parseBulk(text){
 }
 let bulkRows=[];
 function planBulk(rows){
-  const used=new Set(students.map(s=>String(s.num)));let next=Number(nextNum());
+  const usedN=new Set(students.map(x=>String(x.num))),keys=new Set(students.map(x=>String(x.num)+'|'+x.name));let next=Number(nextNum());
   for(const r of rows){
-    r.status='';
+    r.status='';r.note='';
     if(!r.name){r.status='이름 없음';continue}
-    if(r.num&&used.has(r.num)&&r.full){const five=r.full.slice(-5);if(!used.has(five)){r.num=five;r.note='뒷자리 4개가 겹쳐서 5개로'}}
-    if(!r.num){while(used.has(String(next)))next++;r.num=String(next);r.note='번호 자동'}
-    if(used.has(r.num)){r.status=r.num+'번 겹침';continue}
-    used.add(r.num);r.status='추가';
+    if(!r.num){while(usedN.has(String(next)))next++;r.num=String(next);r.note='번호 자동'}
+    const k=r.num+'|'+r.name;
+    if(keys.has(k)){r.status='이미 있음';continue}
+    if(usedN.has(r.num))r.note=(r.note?r.note+' · ':'')+'같은 번호 학생 있음 (형제)';
+    keys.add(k);usedN.add(r.num);r.status='추가';
   }
   return rows;
 }
@@ -650,8 +677,9 @@ $('#add').addEventListener('submit',e=>{
   e.preventDefault();const n=$('#addName').value.trim(),g=$('#addGroup').value.trim();if(!n||!store)return;
   let num=$('#addNum').value.trim()||nextNum();if(phoneTail(num))num=phoneTail(num);
   if(!/^[0-9]{1,8}$/.test(num)){toast('번호는 숫자만 넣어 주세요.');return}
-  if(numTaken(num)){toast(num+'번은 이미 다른 학생이 쓰고 있어요.');return}
-  act(store.setS(uid(),{num,name:n,group:g,lv:$('#addLv').value,created:Date.now()}));$('#addNum').value='';$('#addName').value='';$('#addGroup').value='';$('#addName').focus();toast(`${n} 학생을 ${num}번으로 추가했어요.`);
+  if(students.some(x=>String(x.num)===num&&x.name===n)){toast(`${n} 학생은 ${num}번으로 이미 있어요.`);return}
+  const sib=students.filter(x=>String(x.num)===num).map(x=>x.name);
+  act(store.setS(uid(),{num,name:n,group:g,lv:$('#addLv').value,created:Date.now()}));$('#addNum').value='';$('#addName').value='';$('#addGroup').value='';$('#addName').focus();toast(`${n} 학생을 ${num}번으로 추가했어요.`+(sib.length?` (${sib.join(', ')}와 같은 번호)`:''));
 });
 $('#mgr').addEventListener('change',e=>{
   const sel=e.target.closest('[data-f=lv]');if(!sel||!store)return;
@@ -663,7 +691,7 @@ $('#mgr').addEventListener('click',e=>{
   if(e.target.closest('[data-save]')){const n=r.querySelector('[data-f=name]').value.trim();if(!n)return;
     let num=r.querySelector('[data-f=num]').value.trim();if(phoneTail(num))num=phoneTail(num);
     if(!/^[0-9]{1,8}$/.test(num)){toast('번호는 숫자로 넣어 주세요.');return}
-    if(numTaken(num,s.id)){toast(num+'번은 이미 다른 학생이 쓰고 있어요.');return}
+    if(students.some(x=>x.id!==s.id&&String(x.num)===num&&x.name===n)){toast(`${n} 학생은 ${num}번으로 이미 있어요.`);return}
     act(store.setS(s.id,{...body(s),num,name:n,group:r.querySelector('[data-f=group]').value.trim(),lv:r.querySelector('[data-f=lv]').value}));toast('저장했어요.')}
   const d=e.target.closest('[data-del]');
   if(d){if(!d.dataset.arm){d.dataset.arm='1';d.textContent='한 번 더';setTimeout(()=>{d.dataset.arm='';d.textContent='삭제'},3000);return}
