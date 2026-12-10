@@ -202,9 +202,6 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
       <div class="stq">오늘 공부한 단원 <small style="font-weight:400;color:var(--mut)">(다른 학년도 고를 수 있어요)</small></div>
       <div id="stUnits" style="display:grid;gap:10px"></div>
       <button type="button" class="stadd" id="stAdd">+ 단원 하나 더</button>
-      <label class="stq" for="stNote">오늘 공부한 내용</label>
-      <div class="stex">예) 최대공약수 문제 2장을 풀었어요</div>
-      <textarea id="stNote" maxlength="200" placeholder="예) 최대공약수 문제 2장을 풀었어요"></textarea>
       <p class="sterr" id="stErr" hidden></p>
       <button class="pri big" type="submit">다음</button>
     </form>
@@ -239,7 +236,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <section class="band" style="padding-top:0"><div class="wrap">
   <div class="bar"><h2 class="grow" id="logTitle">오늘 기록</h2><button id="copy" class="sm">표 복사</button></div>
   <div class="scroll"><table>
-    <thead><tr><th>이름</th><th class="n">등원</th><th class="n">하원</th><th class="n">머문 시간</th><th class="n">숙제</th><th>공부한 내용</th><th class="n">문제</th><th></th></tr></thead>
+    <thead><tr><th>이름</th><th class="n">등원</th><th class="n">하원</th><th class="n">머문 시간</th><th class="n">숙제</th><th>공부한 단원</th><th class="n">문제</th><th></th></tr></thead>
     <tbody id="log"></tbody><tfoot id="foot"></tfoot>
   </table></div>
 </div></section>
@@ -650,7 +647,7 @@ function startStudy(s,o,at){
   ST={s,o,at,hw:''};window.scrollTo(0,0);
   $('#stSub').textContent=`${s.name} · 하원 ${hm(at)}`;
   $('#stUnits').innerHTML='';addStRow(s.lv||'',s.unit||'');
-  $('#stNote').value='';$('#stErr').hidden=true;
+  $('#stErr').hidden=true;
   for(const b of document.querySelectorAll('[data-hw]'))b.setAttribute('aria-pressed','false');
   $('#study').hidden=false;bumpStudy();
 }
@@ -677,7 +674,7 @@ $('#stAdd').addEventListener('click',()=>{addStRow('','');bumpStudy()});
 function finishStudy(timeout){
   if(!ST)return;const z=ST;ST=null;clearTimeout(z.idle);$('#study').hidden=true;
   const refs=stRows().filter(r=>r.lv&&r.u).map(r=>({lv:r.lv,u:r.u}));
-  const study={hw:z.hw||'-',unit:stUnitVal().slice(0,120),units:refs,note:$('#stNote').value.trim().slice(0,200)};
+  const study={hw:z.hw||'-',unit:stUnitVal().slice(0,120),units:refs,note:''};
   pendingStudy[z.o.id]=study;
   const cur=visits.find(v=>v.id===z.o.id);
   if(cur&&store)act(store.setV(z.o.id,{...body(cur),study}));
@@ -693,7 +690,6 @@ $('#stForm').addEventListener('submit',e=>{
   const rs=stRows();
   if(rs.some(r=>r.txt==null&&r.lv&&!r.u))return err('고른 학년·학기의 단원을 골라 주세요.');
   if(!stUnitVal())return err('오늘 공부한 단원을 골라 주세요.');
-  if($('#stNote').value.trim().length<2)return err('오늘 공부한 내용을 써 주세요.');
   finishStudy(false);
 });
 function finishQuiz(){
@@ -901,7 +897,7 @@ function stuHTML(r){
   const rows=r.vs.map(v=>`<tr><td>${esc(dLabel(v.date))}</td><td class="n">${hm(v.inAt)}</td><td class="n">${v.outAt?hm(v.outAt):'미기록'}</td><td class="n">${v.outAt?esc(dur(v.outAt-v.inAt)):'—'}</td><td class="n">${esc(hwText(v.study))}</td><td>${esc(studyText(v.study))}</td><td class="n">${esc(score(v.quiz))}</td></tr>`).join('')||'<tr><td colspan="7">이 달에는 기록이 없어요.</td></tr>';
   return `<h3>${esc(r.name)}</h3><div class="rmeta">${esc([r.num?r.num+'번':'',r.group,r.lvl].filter(Boolean).join(' · '))}</div>
 <div class="rsum"><span>출석 <b>${r.days}</b>일</span><span>총 머문 시간 <b>${esc(r.tot?dur(r.tot):'0분')}</b></span><span>한 번 평균 <b>${esc(r.avg?dur(r.avg):'—')}</b></span><span>숙제 해 옴 <b>${r.vs.filter(v=>v.study&&v.study.hw==='O').length}</b> · 덜 함 <b>${r.vs.filter(v=>v.study&&v.study.hw==='T').length}</b> · 안 함 <b>${r.vs.filter(v=>v.study&&v.study.hw==='X').length}</b></span><span>하원 문제 <b>${q.o+q.xo}/${q.n}</b> 맞힘${pct!==null?` (<b>${pct}%</b>)`:''}</span></div>
-<table><thead><tr><th>날짜</th><th class="n">등원</th><th class="n">하원</th><th class="n">머문 시간</th><th class="n">숙제</th><th>공부한 내용</th><th class="n">하원 문제</th></tr></thead><tbody>${rows}</tbody></table>`;
+<table><thead><tr><th>날짜</th><th class="n">등원</th><th class="n">하원</th><th class="n">머문 시간</th><th class="n">숙제</th><th>공부한 단원</th><th class="n">하원 문제</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 $('#rShow').onclick=async()=>{
   try{repData=await buildReport()}catch(e){toast('보고서를 만들지 못했어요.');return}
@@ -931,7 +927,7 @@ $('#rSave').onclick=async()=>{
 };
 $('#copy').onclick=async()=>{
   const rows=[...visits].sort((a,b)=>a.inAt-b.inAt).map(v=>[v.name,hm(v.inAt),v.outAt?hm(v.outAt):'',v.outAt?dur(v.outAt-v.inAt):'',hwText(v.study),studyText(v.study),score(v.quiz)].join('\t'));
-  const txt=['날짜\t'+sel,'이름\t등원\t하원\t머문 시간\t숙제\t공부한 내용\t문제',...rows].join('\n');
+  const txt=['날짜\t'+sel,'이름\t등원\t하원\t머문 시간\t숙제\t공부한 단원\t문제',...rows].join('\n');
   try{await navigator.clipboard.writeText(txt);toast('복사했어요. 엑셀이나 메모에 붙여 넣으세요.')}catch(e){toast('복사가 막혔어요.')}
 };
 
